@@ -1,3 +1,7 @@
+# 1.29.0(2026-12-4)
+1. 弹窗支持交易日需求
+2. 优化 url 的 hostname 有下划线时候，cookie 无法种在根域
+
 ## 1.28.2(2026-11-11)
 1. 优化 deeplink 中鸿蒙系统的识别问题。
 2. 优化 channel 插件，把 _sa_channel_landing_url 改成 $ad_landing_page_url。这样的话就不需要 sat-props-patch 插件了。
