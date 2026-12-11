@@ -1,4 +1,4 @@
-var sensorsdata_js_sdk_latest_version ='1.29.0';
+var sensorsdata_js_sdk_latest_version ='1.29.1';
 if(typeof module ==='object' && typeof module.exports === 'object'){
 module.exports = sensorsdata_js_sdk_latest_version;
 }
