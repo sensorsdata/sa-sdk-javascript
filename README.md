@@ -1,7 +1,7 @@
 [神策数据](https://www.sensorsdata.cn/)
 <br><br>
 
-[![License](https://img.shields.io/github/license/sensorsdata/sa-sdk-javascript.svg)](https://github.com/sensorsdata/sa-sdk-javascript/blob/master/LICENSE)
+[![License](https://img.shields.io/badge/license-Commercial-blue.svg)](LICENSE)
 [![GitHub release](https://img.shields.io/github/release/sensorsdata/sa-sdk-javascript.svg)](https://github.com/sensorsdata/sa-sdk-javascript/releases)
 
 # sa-sdk-javascript
@@ -12,7 +12,7 @@
 
 ## SDK 简介
 
-SensorsAnalytics SDK 是国内第一家开源商用版用户行为采集 SDK，目前支持代码埋点、全埋点、App 点击图、可视化全埋点等。目前已累计有 1500 多家付费客户，2500+ 的 App 集成使用，作为 App 数据采集利器，致力于帮助客户挖掘更多的商业价值，为其精准运营和业务支撑提供了可靠的数据来源。其采集全面而灵活、性能良好，并一直保持稳定的迭代，经受住了时间和客户的考验。
+SensorsAnalytics SDK 是一款用户行为采集 SDK，目前支持代码埋点、全埋点、App 点击图、可视化全埋点等。目前已累计有 1500 多家付费客户，2500+ 的 App 集成使用，作为 App 数据采集利器，致力于帮助客户挖掘更多的商业价值，为其精准运营和业务支撑提供了可靠的数据来源。其采集全面而灵活、性能良好，并一直保持稳定的迭代，经受住了时间和客户的考验。
 
 ## 神策埋点 SDK 官网
 如需了解神策埋点 SDK 的更多商业授权信息，请访问[神策埋点 SDK 官网](https://jssdk.debugbox.sensorsdata.cn/)获取更多详细信息。
@@ -35,4 +35,4 @@ SensorsAnalytics SDK 是国内第一家开源商用版用户行为采集 SDK，�
 
 ## License
 
-[License 协议](LICENSE)
+商业用途需购买许可，具体条款请参见 [LICENSE](LICENSE)。
