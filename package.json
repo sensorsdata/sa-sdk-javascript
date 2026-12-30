@@ -1,13 +1,16 @@
 {
   "name": "sa-sdk-javascript",
-  "version": "1.29.1",
+  "version": "1.29.2",
   "description": "official sensorsdata javascript sdk",
   "main": "dist/web/sensorsdata.js",
   "scripts": {
     "build": "echo \"Error: no test specified\" && exit 1",
-    "test": "nyc --reporter=text-summary --reporter=text babel-tape-runner unit-test/sensorsdata._.test.js unit-test/sensorsdata.test.js",
-    "test:bridge": "nyc --reporter=text-summary --reporter=text babel-tape-runner unit-test/sensorsdata.AndroidBridge.test.js unit-test/sensorsdata.IosBridge.test.js",
-    "test:all": "nyc --reporter=text-summary --reporter=text babel-tape-runner unit-test/demo.js unit-test/sensorsdata._.test.js unit-test/sensorsdata.AndroidBridge.test.js unit-test/sensorsdata.IosBridge.test.js unit-test/sensorsdata.test.js",
+    "test": "nyc --reporter=text-summary --reporter=text npm run unit:core",
+    "test:bridge": "nyc --reporter=text-summary --reporter=text npm run unit:bridge",
+    "test:all": "nyc --reporter=text-summary --reporter=text npm run unit:all",
+    "unit:core": "babel-tape-runner unit-test/sensorsdata._.test.js && babel-tape-runner unit-test/sensorsdata.test.js && babel-tape-runner unit-test/page-jank.test.js",
+    "unit:bridge": "babel-tape-runner unit-test/sensorsdata.AndroidBridge.test.js && babel-tape-runner unit-test/sensorsdata.IosBridge.test.js",
+    "unit:all": "babel-tape-runner unit-test/demo.js && npm run unit:core && npm run unit:bridge",
     "test:single": "babel-tape-runner"
   },
   "repository": {
@@ -19,8 +22,8 @@
     "javascript",
     "sdk"
   ],
-  "author": "shengyonggen",
-  "license": "Apache-2.0",
+  "author": "chuqiangsheng",
+  "license": "SEE LICENSE IN LICENSE",
   "bugs": {
     "url": "https://github.com/sensorsdata/sa-sdk-javascript/issues"
   },

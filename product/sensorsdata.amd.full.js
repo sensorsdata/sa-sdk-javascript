@@ -2360,7 +2360,7 @@
   defaultPara.white_list[location.host] = _URL(location.href).hostname;
 
   var source_channel_standard = 'utm_source utm_medium utm_campaign utm_content utm_term';
-  var sdkversion_placeholder = '1.29.1';
+  var sdkversion_placeholder = '1.29.2';
   var domain_test_key = 'sensorsdata_domain_test';
 
   var IDENTITY_KEY = {
@@ -2381,23 +2381,23 @@
         } else {
           return 'url解析失败';
         }
-        case 'string':
-          if (sdDomain === '' || trim(sdDomain) === '') {
-            return 'url解析失败';
-          } else if (sdDomain.indexOf('.') !== -1) {
-            return sdDomain;
-          } else {
-            return 'url解析失败';
-          }
-          default:
-            var cookieTopLevelDomain = getCookieTopLevelDomain(null, domain_test_key, sdPara.is_secure_cookie);
-            if (url === '') {
-              return 'url解析失败';
-            } else if (cookieTopLevelDomain === '') {
-              return 'url解析失败';
-            } else {
-              return cookieTopLevelDomain;
-            }
+      case 'string':
+        if (sdDomain === '' || trim(sdDomain) === '') {
+          return 'url解析失败';
+        } else if (sdDomain.indexOf('.') !== -1) {
+          return sdDomain;
+        } else {
+          return 'url解析失败';
+        }
+      default:
+        var cookieTopLevelDomain = getCookieTopLevelDomain(null, domain_test_key, sdPara.is_secure_cookie);
+        if (url === '') {
+          return 'url解析失败';
+        } else if (cookieTopLevelDomain === '') {
+          return 'url解析失败';
+        } else {
+          return cookieTopLevelDomain;
+        }
     }
   }
 
@@ -2430,6 +2430,391 @@
     }
   };
 
+  function isBaiduTraffic() {
+    var referer = document.referrer;
+    var endsWith = 'baidu.com';
+    if (!referer) {
+      return false;
+    }
+
+    try {
+      var hostname = _URL(referer).hostname;
+      return hostname && hostname.substring(hostname.length - endsWith.length) === endsWith;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  var getBaiduKeyword = {
+    data: {},
+    id: function() {
+      if (this.data.id) {
+        return this.data.id;
+      } else {
+        this.data.id = getReferrerEqid();
+        return this.data.id;
+      }
+    },
+    type: function() {
+      if (this.data.type) {
+        return this.data.type;
+      } else {
+        this.data.type = getReferrerEqidType();
+        return this.data.type;
+      }
+    }
+  };
+
+  function getReferrerEqidType() {
+    var query = getQueryParamsFromUrl(document.referrer);
+    if (isEmptyObject(query) || !query.eqid) {
+      var url = getQueryParamsFromUrl(location.href);
+      if (query.ck || url.utm_source) {
+        return 'baidu_sem_keyword_id';
+      }
+      return 'baidu_other_keyword_id';
+    }
+    return 'baidu_seo_keyword_id';
+  }
+
+  function getReferrerEqid() {
+    var query = getQueryParamsFromUrl(document.referrer);
+    if (isEmptyObject(query) || !query.eqid) {
+      return UUID().replace(/-/g, '');
+    }
+    return query.eqid;
+  }
+
+  function getReferrer(referrer, full) {
+    referrer = referrer || document.referrer;
+    if (!isString(referrer)) {
+      return '取值异常_referrer异常_' + String(referrer);
+    }
+    referrer = trim(referrer);
+    referrer = _decodeURI(referrer);
+    if (referrer.indexOf('https://www.baidu.com/') === 0 && !full) {
+      referrer = referrer.split('?')[0];
+    }
+    referrer = referrer.slice(0, sdPara.max_referrer_string_length);
+    return isString(referrer) ? referrer : '';
+  }
+
+  function isReferralTraffic(refererstring) {
+    refererstring = refererstring || document.referrer;
+    if (refererstring === '') {
+      return true;
+    }
+    var topDomain = getCookieTopLevelDomain(null, domain_test_key, sdPara.is_secure_cookie);
+    var hostname = getHostname(refererstring);
+    hostname = '.' + hostname;
+    return hostname.indexOf(topDomain) === -1 && topDomain !== '';
+  }
+
+  function getKeywordFromReferrer(referrerUrl, activeValue) {
+    referrerUrl = referrerUrl || document.referrer;
+    var search_keyword = sdPara.source_type.keyword;
+    if (document && isString(referrerUrl)) {
+      if (referrerUrl.indexOf('http') === 0) {
+        var searchEngine = getReferSearchEngine(referrerUrl);
+        var query = getQueryParamsFromUrl(referrerUrl);
+        if (isEmptyObject(query)) {
+          if (sdPara.preset_properties.search_keyword_baidu && isBaiduTraffic()) {
+            return;
+          } else {
+            return '未取到值';
+          }
+        }
+        var temp = null;
+        for (var i in search_keyword) {
+          if (searchEngine === i) {
+            if (isObject(query)) {
+              temp = search_keyword[i];
+              if (isArray(temp)) {
+                for (i = 0; i < temp.length; i++) {
+                  var _value = query[temp[i]];
+                  if (_value) {
+                    if (activeValue) {
+                      return {
+                        active: _value
+                      };
+                    } else {
+                      return _value;
+                    }
+                  }
+                }
+              } else if (query[temp]) {
+                if (activeValue) {
+                  return {
+                    active: query[temp]
+                  };
+                } else {
+                  return query[temp];
+                }
+              }
+            }
+          }
+        }
+        if (sdPara.preset_properties.search_keyword_baidu && isBaiduTraffic()) {
+          return;
+        } else {
+          return '未取到值';
+        }
+      } else {
+        if (referrerUrl === '') {
+          return '未取到值_直接打开';
+        } else {
+          return '未取到值_非http的url';
+        }
+      }
+    } else {
+      return '取值异常_referrer异常_' + String(referrerUrl);
+    }
+  }
+
+  function getReferSearchEngine(referrerUrl) {
+    var hostname = getHostname(referrerUrl);
+    if (!hostname || hostname === 'hostname解析异常') {
+      return '';
+    }
+    var searchEngineUrls = {
+      baidu: [/^.*\.baidu\.com$/],
+      bing: [/^.*\.bing\.com$/],
+      google: [/^www\.google\.com$/, /^www\.google\.com\.[a-z]{2}$/, /^www\.google\.[a-z]{2}$/],
+      sm: [/^m\.sm\.cn$/],
+      so: [/^.+\.so\.com$/],
+      sogou: [/^.*\.sogou\.com$/],
+      yahoo: [/^.*\.yahoo\.com$/]
+    };
+    for (var prop in searchEngineUrls) {
+      var urls = searchEngineUrls[prop];
+      for (var i = 0, len = urls.length; i < len; i++) {
+        if (urls[i].test(hostname)) {
+          return prop;
+        }
+      }
+    }
+    return '未知搜索引擎';
+  }
+
+  var debug = {
+    distinct_id: function() {},
+    jssdkDebug: function() {},
+    _sendDebug: function(debugString) {},
+    apph5: function(obj) {
+      var name = 'app_h5打通失败-';
+      var relation = {
+        1: name + 'use_app_track为false',
+        2: name + 'Android或者iOS，没有暴露相应方法',
+        3.1: name + 'Android校验server_url失败',
+        3.2: name + 'iOS校验server_url失败',
+        4.1: name + 'H5 校验 iOS server_url 失败',
+        4.2: name + 'H5 校验 Android server_url 失败'
+      };
+      var output = obj.output;
+      var step = obj.step;
+      var data = obj.data || '';
+      if (output === 'all' || output === 'console') {
+        sdLog(relation[step]);
+      }
+      if ((output === 'all' || output === 'code') && isObject(sdPara.is_debug) && sdPara.is_debug.apph5) {
+        if (!data.type || data.type.slice(0, 7) !== 'profile') {
+          data.properties._jssdk_debug_info = 'apph5-' + String(step);
+        }
+      }
+    },
+    defineMode: function(type) {
+      var debugList = {
+        1: {
+          title: '当前页面无法进行可视化全埋点',
+          message: 'App SDK 与 Web JS SDK 没有进行打通，请联系贵方技术人员修正 App SDK 的配置，详细信息请查看文档。',
+          link_text: '',
+          link_url: ''
+        },
+        2: {
+          title: '当前页面无法进行可视化全埋点',
+          message: 'App SDK 与 Web JS SDK 没有进行打通，请联系贵方技术人员修正 Web JS SDK 的配置，详细信息请查看文档。',
+          link_text: '',
+          link_url: ''
+        },
+        3: {
+          title: '当前页面无法进行可视化全埋点',
+          message: 'Web JS SDK 没有开启全埋点配置，请联系贵方工作人员修正 SDK 的配置，详细信息请查看文档。',
+          link_text: '',
+          link_url: ''
+        },
+        4: {
+          title: '当前页面无法进行可视化全埋点',
+          message: 'Web JS SDK 配置的数据校验地址与 App SDK 配置的数据校验地址不一致，请联系贵方工作人员修正 SDK 的配置，详细信息请查看文档。',
+          link_text: '',
+          link_url: ''
+        }
+      };
+      if (type && debugList[type]) {
+        return debugList[type];
+      } else {
+        return false;
+      }
+    },
+    protocol: {
+      protocolIsSame: function(url1, url2) {
+        try {
+          if (_URL(url1).protocol !== _URL(url2).protocol) {
+            return false;
+          }
+        } catch (error) {
+          sdWarn('不支持 _.URL 方法');
+          return false;
+        }
+        return true;
+      },
+      serverUrl: function() {
+        if (isString(sdPara.server_url) && sdPara.server_url !== '' && !this.protocolIsSame(sdPara.server_url, location.href)) {
+          sdWarn('SDK 检测到您的数据发送地址和当前页面地址的协议不一致，建议您修改成一致的协议。\n因为：1、https 下面发送 http 的图片请求会失败。2、http 页面使用 https + ajax 方式发数据，在 ie9 及以下会丢失数据。');
+        }
+      },
+      ajax: function(url) {
+        if (url === sdPara.server_url) {
+          return false;
+        }
+        if (isString(url) && url !== '' && !this.protocolIsSame(url, location.href)) {
+          sdWarn('SDK 检测到您的数据发送地址和当前页面地址的协议不一致，建议您修改成一致的协议。因为 http 页面使用 https + ajax 方式发数据，在 ie9 及以下会丢失数据。');
+        }
+      }
+    }
+  };
+
+  var VIEWPORT_CACHE_MS = 5000;
+  var viewport = null;
+  var watchingPage = false;
+  var watchingSize = false;
+  var pageVersion = 0;
+
+  function invalidateViewport() {
+    viewport = null;
+  }
+
+  function invalidatePage() {
+    invalidateViewport();
+    pageVersion++;
+  }
+
+  function watchPageChanges() {
+    if (pageVersion) {
+      invalidatePage();
+      return;
+    }
+    pageVersion = 1;
+    try {
+      listenPageState({
+        visible: invalidatePage,
+        hidden: invalidatePage
+      });
+      addEvent(window, 'pageshow', invalidatePage);
+      watchingPage = true;
+      addEvent(window, 'resize', invalidateViewport);
+      if ('onorientationchange' in window) {
+        addEvent(window, 'orientationchange', invalidateViewport);
+      }
+      watchingSize = true;
+    } catch (e) {}
+  }
+
+  function getPageVersion() {
+    return watchingPage ? pageVersion : 0;
+  }
+
+  function readDimension(target, name) {
+    try {
+      var value = target && target[name];
+      return typeof value === 'number' && isFinite(value) && value > 0 ? value : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function getViewport(useCache) {
+    var time = useCache ? now() : 0;
+    if (useCache && viewport && time >= viewport.time && time - viewport.time < VIEWPORT_CACHE_MS) {
+      return viewport;
+    }
+    var height = readDimension(window, 'innerHeight');
+    var width = readDimension(window, 'innerWidth');
+    var size = {
+      height: height || readDimension(document.documentElement, 'clientHeight') || readDimension(document.body, 'clientHeight'),
+      width: width || readDimension(document.documentElement, 'clientWidth') || readDimension(document.body, 'clientWidth'),
+      time: time
+    };
+    if (useCache) {
+      viewport = height && width ? size : null;
+    }
+    return size;
+  }
+
+  var pageInfo = {
+    initPage: function() {
+      watchPageChanges();
+      var referrer = getReferrer();
+      var url = getURL();
+      var pageProp = {
+        referrer: referrer,
+        url: url
+      };
+      if (sd.getCurrentDomain) {
+        var url_domain = sd.getCurrentDomain(url);
+        if (!url_domain) {
+          debug.jssdkDebug('url_domain异常_' + url + '_' + url_domain);
+        }
+        pageProp.referrer_host = referrer ? getHostname(referrer) : '';
+        pageProp.url_host = getHostname(url, 'url_host取值异常');
+        pageProp.url_domain = url_domain;
+      }
+      this.pageProp = pageProp;
+    },
+    pageProp: {},
+
+    campaignParams: function() {
+      return sd.kit.getUtmData();
+    },
+    campaignParamsStandard: function(prefix, prefix_add) {
+      prefix = prefix || '';
+      prefix_add = prefix_add || '';
+      var utms = pageInfo.campaignParams();
+      var $utms = {},
+        otherUtms = {};
+      each(utms, function(v, i, utms) {
+        if ((' ' + source_channel_standard + ' ').indexOf(' ' + i + ' ') !== -1) {
+          $utms[prefix + i] = utms[i];
+        } else {
+          otherUtms[prefix_add + i] = utms[i];
+        }
+      });
+      return {
+        $utms: $utms,
+        otherUtms: otherUtms
+      };
+    },
+    properties: function(forEvent) {
+      var size = getViewport(forEvent === true && watchingSize);
+      var propertiesObj = {
+        $timezone_offset: new Date().getTimezoneOffset(),
+        $screen_height: Number(screen.height) || 0,
+        $screen_width: Number(screen.width) || 0,
+        $viewport_height: size.height,
+        $viewport_width: size.width,
+        $lib: 'js',
+        $lib_version: sdkversion_placeholder
+      };
+      return propertiesObj;
+    },
+    currentProps: {},
+    register: function(obj) {
+      extend(pageInfo.currentProps, obj);
+    }
+  };
+
+  var FIRST_DAY_CACHE_MS = 5000;
+  var firstDayCache = null;
+
   function getNewUserFlagKey(name_prefix, url) {
     var sub = '';
     if (sdPara.cross_subdomain === false) {
@@ -2459,16 +2844,52 @@
   saCookie.getNewUser = isNewUser;
 
   function isNewUser() {
-    var prefix = 'new_user';
+    return readFirstDay().value;
+  }
+
+  function readFirstDay(key) {
     if (saCookie.isSupport()) {
-      if (saCookie.get('sensorsdata_is_new_user') !== null || saCookie.get(getNewUserFlagKey(prefix)) !== null) {
-        return true;
-      }
-      return false;
-    } else {
-      if (memory.get(memory.getNewUserFlagMemoryKey(prefix)) !== null) return true;
-      return false;
+      return {
+        value: saCookie.get('sensorsdata_is_new_user') !== null || saCookie.get(key || getNewUserFlagKey('new_user')) !== null,
+        fromCookie: true
+      };
     }
+    return {
+      value: memory.get(memory.getNewUserFlagMemoryKey('new_user')) !== null,
+      fromCookie: false
+    };
+  }
+
+  function clearFirstDayCache() {
+    firstDayCache = null;
+  }
+
+  function isFirstDayForEvent() {
+    var time = now();
+    var version = getPageVersion();
+    var key = getNewUserFlagKey('new_user');
+    if (firstDayCache && firstDayCache.version === version && firstDayCache.key === key && time >= firstDayCache.time && time < firstDayCache.expires) {
+      return true;
+    }
+    clearFirstDayCache();
+    var result;
+    try {
+      result = readFirstDay(key);
+    } catch (e) {
+      return memory.get(memory.getNewUserFlagMemoryKey('new_user')) !== null;
+    }
+    if (version && result.fromCookie && result.value) {
+      var endOfDay = new Date(time).setHours(23, 59, 59, 0);
+      if (time < endOfDay) {
+        firstDayCache = {
+          version: version,
+          key: key,
+          time: time,
+          expires: Math.min(time + FIRST_DAY_CACHE_MS, endOfDay)
+        };
+      }
+    }
+    return result.value;
   }
 
   var memory = {
@@ -2509,13 +2930,10 @@
   };
 
   var saNewUser = {
+    clearFirstDayCache: clearFirstDayCache,
     checkIsAddSign: function(data) {
       if (data.type === 'track') {
-        if (isNewUser()) {
-          data.properties.$is_first_day = true;
-        } else {
-          data.properties.$is_first_day = false;
-        }
+        data.properties.$is_first_day = isFirstDayForEvent();
       }
     },
     is_first_visit_time: false,
@@ -2532,6 +2950,7 @@
     },
     setDeviceId: function() {},
     storeInitCheck: function() {
+      clearFirstDayCache();
       if (sd.is_first_visitor) {
         var date = new Date();
         var obj = {
@@ -2892,321 +3311,6 @@
   };
 
   sd.store = store;
-
-  function isBaiduTraffic() {
-    var referer = document.referrer;
-    var endsWith = 'baidu.com';
-    if (!referer) {
-      return false;
-    }
-
-    try {
-      var hostname = _URL(referer).hostname;
-      return hostname && hostname.substring(hostname.length - endsWith.length) === endsWith;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  var getBaiduKeyword = {
-    data: {},
-    id: function() {
-      if (this.data.id) {
-        return this.data.id;
-      } else {
-        this.data.id = getReferrerEqid();
-        return this.data.id;
-      }
-    },
-    type: function() {
-      if (this.data.type) {
-        return this.data.type;
-      } else {
-        this.data.type = getReferrerEqidType();
-        return this.data.type;
-      }
-    }
-  };
-
-  function getReferrerEqidType() {
-    var query = getQueryParamsFromUrl(document.referrer);
-    if (isEmptyObject(query) || !query.eqid) {
-      var url = getQueryParamsFromUrl(location.href);
-      if (query.ck || url.utm_source) {
-        return 'baidu_sem_keyword_id';
-      }
-      return 'baidu_other_keyword_id';
-    }
-    return 'baidu_seo_keyword_id';
-  }
-
-  function getReferrerEqid() {
-    var query = getQueryParamsFromUrl(document.referrer);
-    if (isEmptyObject(query) || !query.eqid) {
-      return UUID().replace(/-/g, '');
-    }
-    return query.eqid;
-  }
-
-  function getReferrer(referrer, full) {
-    referrer = referrer || document.referrer;
-    if (!isString(referrer)) {
-      return '取值异常_referrer异常_' + String(referrer);
-    }
-    referrer = trim(referrer);
-    referrer = _decodeURI(referrer);
-    if (referrer.indexOf('https://www.baidu.com/') === 0 && !full) {
-      referrer = referrer.split('?')[0];
-    }
-    referrer = referrer.slice(0, sdPara.max_referrer_string_length);
-    return isString(referrer) ? referrer : '';
-  }
-
-  function isReferralTraffic(refererstring) {
-    refererstring = refererstring || document.referrer;
-    if (refererstring === '') {
-      return true;
-    }
-    var topDomain = getCookieTopLevelDomain(null, domain_test_key, sdPara.is_secure_cookie);
-    var hostname = getHostname(refererstring);
-    hostname = '.' + hostname;
-    return hostname.indexOf(topDomain) === -1 && topDomain !== '';
-  }
-
-  function getKeywordFromReferrer(referrerUrl, activeValue) {
-    referrerUrl = referrerUrl || document.referrer;
-    var search_keyword = sdPara.source_type.keyword;
-    if (document && isString(referrerUrl)) {
-      if (referrerUrl.indexOf('http') === 0) {
-        var searchEngine = getReferSearchEngine(referrerUrl);
-        var query = getQueryParamsFromUrl(referrerUrl);
-        if (isEmptyObject(query)) {
-          if (sdPara.preset_properties.search_keyword_baidu && isBaiduTraffic()) {
-            return;
-          } else {
-            return '未取到值';
-          }
-        }
-        var temp = null;
-        for (var i in search_keyword) {
-          if (searchEngine === i) {
-            if (isObject(query)) {
-              temp = search_keyword[i];
-              if (isArray(temp)) {
-                for (i = 0; i < temp.length; i++) {
-                  var _value = query[temp[i]];
-                  if (_value) {
-                    if (activeValue) {
-                      return {
-                        active: _value
-                      };
-                    } else {
-                      return _value;
-                    }
-                  }
-                }
-              } else if (query[temp]) {
-                if (activeValue) {
-                  return {
-                    active: query[temp]
-                  };
-                } else {
-                  return query[temp];
-                }
-              }
-            }
-          }
-        }
-        if (sdPara.preset_properties.search_keyword_baidu && isBaiduTraffic()) {
-          return;
-        } else {
-          return '未取到值';
-        }
-      } else {
-        if (referrerUrl === '') {
-          return '未取到值_直接打开';
-        } else {
-          return '未取到值_非http的url';
-        }
-      }
-    } else {
-      return '取值异常_referrer异常_' + String(referrerUrl);
-    }
-  }
-
-  function getReferSearchEngine(referrerUrl) {
-    var hostname = getHostname(referrerUrl);
-    if (!hostname || hostname === 'hostname解析异常') {
-      return '';
-    }
-    var searchEngineUrls = {
-      baidu: [/^.*\.baidu\.com$/],
-      bing: [/^.*\.bing\.com$/],
-      google: [/^www\.google\.com$/, /^www\.google\.com\.[a-z]{2}$/, /^www\.google\.[a-z]{2}$/],
-      sm: [/^m\.sm\.cn$/],
-      so: [/^.+\.so\.com$/],
-      sogou: [/^.*\.sogou\.com$/],
-      yahoo: [/^.*\.yahoo\.com$/]
-    };
-    for (var prop in searchEngineUrls) {
-      var urls = searchEngineUrls[prop];
-      for (var i = 0, len = urls.length; i < len; i++) {
-        if (urls[i].test(hostname)) {
-          return prop;
-        }
-      }
-    }
-    return '未知搜索引擎';
-  }
-
-  var debug = {
-    distinct_id: function() {},
-    jssdkDebug: function() {},
-    _sendDebug: function(debugString) {},
-    apph5: function(obj) {
-      var name = 'app_h5打通失败-';
-      var relation = {
-        1: name + 'use_app_track为false',
-        2: name + 'Android或者iOS，没有暴露相应方法',
-        3.1: name + 'Android校验server_url失败',
-        3.2: name + 'iOS校验server_url失败',
-        4.1: name + 'H5 校验 iOS server_url 失败',
-        4.2: name + 'H5 校验 Android server_url 失败'
-      };
-      var output = obj.output;
-      var step = obj.step;
-      var data = obj.data || '';
-      if (output === 'all' || output === 'console') {
-        sdLog(relation[step]);
-      }
-      if ((output === 'all' || output === 'code') && isObject(sdPara.is_debug) && sdPara.is_debug.apph5) {
-        if (!data.type || data.type.slice(0, 7) !== 'profile') {
-          data.properties._jssdk_debug_info = 'apph5-' + String(step);
-        }
-      }
-    },
-    defineMode: function(type) {
-      var debugList = {
-        1: {
-          title: '当前页面无法进行可视化全埋点',
-          message: 'App SDK 与 Web JS SDK 没有进行打通，请联系贵方技术人员修正 App SDK 的配置，详细信息请查看文档。',
-          link_text: '',
-          link_url: ''
-        },
-        2: {
-          title: '当前页面无法进行可视化全埋点',
-          message: 'App SDK 与 Web JS SDK 没有进行打通，请联系贵方技术人员修正 Web JS SDK 的配置，详细信息请查看文档。',
-          link_text: '',
-          link_url: ''
-        },
-        3: {
-          title: '当前页面无法进行可视化全埋点',
-          message: 'Web JS SDK 没有开启全埋点配置，请联系贵方工作人员修正 SDK 的配置，详细信息请查看文档。',
-          link_text: '',
-          link_url: ''
-        },
-        4: {
-          title: '当前页面无法进行可视化全埋点',
-          message: 'Web JS SDK 配置的数据校验地址与 App SDK 配置的数据校验地址不一致，请联系贵方工作人员修正 SDK 的配置，详细信息请查看文档。',
-          link_text: '',
-          link_url: ''
-        }
-      };
-      if (type && debugList[type]) {
-        return debugList[type];
-      } else {
-        return false;
-      }
-    },
-    protocol: {
-      protocolIsSame: function(url1, url2) {
-        try {
-          if (_URL(url1).protocol !== _URL(url2).protocol) {
-            return false;
-          }
-        } catch (error) {
-          sdWarn('不支持 _.URL 方法');
-          return false;
-        }
-        return true;
-      },
-      serverUrl: function() {
-        if (isString(sdPara.server_url) && sdPara.server_url !== '' && !this.protocolIsSame(sdPara.server_url, location.href)) {
-          sdWarn('SDK 检测到您的数据发送地址和当前页面地址的协议不一致，建议您修改成一致的协议。\n因为：1、https 下面发送 http 的图片请求会失败。2、http 页面使用 https + ajax 方式发数据，在 ie9 及以下会丢失数据。');
-        }
-      },
-      ajax: function(url) {
-        if (url === sdPara.server_url) {
-          return false;
-        }
-        if (isString(url) && url !== '' && !this.protocolIsSame(url, location.href)) {
-          sdWarn('SDK 检测到您的数据发送地址和当前页面地址的协议不一致，建议您修改成一致的协议。因为 http 页面使用 https + ajax 方式发数据，在 ie9 及以下会丢失数据。');
-        }
-      }
-    }
-  };
-
-  var pageInfo = {
-    initPage: function() {
-      var referrer = getReferrer();
-      var url = getURL();
-      var pageProp = {
-        referrer: referrer,
-        url: url
-      };
-      if (sd.getCurrentDomain) {
-        var url_domain = sd.getCurrentDomain(url);
-        if (!url_domain) {
-          debug.jssdkDebug('url_domain异常_' + url + '_' + url_domain);
-        }
-        pageProp.referrer_host = referrer ? getHostname(referrer) : '';
-        pageProp.url_host = getHostname(url, 'url_host取值异常');
-        pageProp.url_domain = url_domain;
-      }
-      this.pageProp = pageProp;
-    },
-    pageProp: {},
-
-    campaignParams: function() {
-      return sd.kit.getUtmData();
-    },
-    campaignParamsStandard: function(prefix, prefix_add) {
-      prefix = prefix || '';
-      prefix_add = prefix_add || '';
-      var utms = pageInfo.campaignParams();
-      var $utms = {},
-        otherUtms = {};
-      each(utms, function(v, i, utms) {
-        if ((' ' + source_channel_standard + ' ').indexOf(' ' + i + ' ') !== -1) {
-          $utms[prefix + i] = utms[i];
-        } else {
-          otherUtms[prefix_add + i] = utms[i];
-        }
-      });
-      return {
-        $utms: $utms,
-        otherUtms: otherUtms
-      };
-    },
-    properties: function() {
-      var viewportHeightValue = window.innerHeight || document.documentElement.clientHeight || (document.body && document.body.clientHeight) || 0;
-      var viewportWidthValue = window.innerWidth || document.documentElement.clientWidth || (document.body && document.body.clientWidth) || 0;
-      var propertiesObj = {
-        $timezone_offset: new Date().getTimezoneOffset(),
-        $screen_height: Number(screen.height) || 0,
-        $screen_width: Number(screen.width) || 0,
-        $viewport_height: viewportHeightValue,
-        $viewport_width: viewportWidthValue,
-        $lib: 'js',
-        $lib_version: sdkversion_placeholder
-      };
-      return propertiesObj;
-    },
-    currentProps: {},
-    register: function(obj) {
-      extend(pageInfo.currentProps, obj);
-    }
-  };
 
   function getWxAdIdFromUrl(url) {
     var click_id = getQueryParam(url, 'gdt_vid');
@@ -3856,10 +3960,11 @@
       }
 
       if (!p.type || p.type.slice(0, 7) !== 'profile') {
+        var presetProps = pageInfo.properties(true);
         if (sd.para.properties_priority && sd.para.properties_priority === 3) {
-          data.properties = extend({}, pageInfo.properties(), store$1.getSessionProps(), pageInfo.currentProps, store$1.getProps(), data.properties);
+          data.properties = extend({}, presetProps, store$1.getSessionProps(), pageInfo.currentProps, store$1.getProps(), data.properties);
         } else {
-          data.properties = extend({}, pageInfo.properties(), store$1.getProps(), store$1.getSessionProps(), pageInfo.currentProps, data.properties);
+          data.properties = extend({}, presetProps, store$1.getProps(), store$1.getSessionProps(), pageInfo.currentProps, data.properties);
         }
 
         sd.checkLatestProps && sd.checkLatestProps(data);
@@ -8901,7 +9006,7 @@
     checkState();
   }
 
-  var sdkversion_placeholder$1 = '1.29.1';
+  var sdkversion_placeholder$1 = '1.29.2';
 
   function wrapPluginInitFn(plugin, name, lifeCycle) {
     if (name) {
@@ -8988,7 +9093,7 @@
 
   var index = createPlugin(userEncryptDefault);
 
-  var sdkversion_placeholder$2 = '1.29.1';
+  var sdkversion_placeholder$2 = '1.29.2';
 
   function wrapPluginInitFn$1(plugin, name, lifeCycle) {
     if (name) {
@@ -9120,7 +9225,7 @@
     }
   };
 
-  var sdkversion_placeholder$3 = '1.29.1';
+  var sdkversion_placeholder$3 = '1.29.2';
 
   function wrapPluginInitFn$2(plugin, name, lifeCycle) {
     if (name) {
@@ -9300,7 +9405,7 @@
     }
   };
 
-  var sdkversion_placeholder$4 = '1.29.1';
+  var sdkversion_placeholder$4 = '1.29.2';
 
   function wrapPluginInitFn$3(plugin, name, lifeCycle) {
     if (name) {
@@ -9466,7 +9571,7 @@
   }
   var index$3 = createPlugin$3(AndroidObsoleteBridge, 'AndroidObsoleteBridge', 'sdkAfterInitPara');
 
-  var sdkversion_placeholder$5 = '1.29.1';
+  var sdkversion_placeholder$5 = '1.29.2';
 
   function wrapPluginInitFn$4(plugin, name, lifeCycle) {
     if (name) {
@@ -9696,23 +9801,19 @@
 
   var index$4 = createPlugin$4(Channel, 'SensorsChannel', 'sdkAfterInitAPI');
 
-  var sdkversion_placeholder$6 = '1.29.1';
+  var sdkversion_placeholder$6 = '1.29.2';
 
   function wrapPluginInitFn$5(plugin, name, lifeCycle) {
     if (name) {
       plugin.plugin_name = name;
     }
-
     if (lifeCycle && plugin.init) {
       var initFn = plugin.init;
-
       plugin.init = function(sd, option) {
         wrapLogFn$5(sd, plugin, name);
-
         if (sd.readyState && sd.readyState.state >= 3 || !sd.on) {
           return initPlugin();
         }
-
         sd.on(lifeCycle, initPlugin);
 
         function initPlugin() {
@@ -9720,7 +9821,6 @@
         }
       };
     }
-
     return plugin;
   }
 
@@ -9728,11 +9828,9 @@
     plugin.log = function() {
       levelLog('log', arguments);
     };
-
     plugin.warn = function() {
       levelLog('warn', arguments);
     };
-
     plugin.error = function() {
       levelLog('error', arguments);
     };
@@ -9756,7 +9854,6 @@
   var isWechat = /micromessenger\/([\d.]+)/i.test(navigator.userAgent || '');
   var getSupportedProperty = function getSupportedProperty() {
     var result = {};
-
     if (typeof document.hidden !== 'undefined') {
       result.hidden = 'hidden';
       result.visibilityChange = 'visibilitychange';
@@ -9767,7 +9864,6 @@
       result.hidden = 'webkitHidden';
       result.visibilityChange = 'webkitvisibilitychange';
     }
-
     return result;
   };
 
@@ -9775,7 +9871,6 @@
     if (typeof hidden === 'undefined') return false;
     return document[hidden];
   }
-
   hidden = getSupportedProperty().hidden;
 
   var OSs = {
@@ -9783,14 +9878,12 @@
     android: /Android/i,
     iOS: /iPhone|iPad|iPod/i
   };
-
   var getOS = function getOS() {
     for (var key in OSs) {
       if (navigator.userAgent.match(OSs[key])) {
         return key;
       }
     }
-
     return '';
   };
 
@@ -9813,48 +9906,37 @@
   };
   var parseAPIURL = function parseAPIURL(sd) {
     var urlParts = sd._.URL(sd.para.server_url);
-
     return {
       origin: urlParts.origin,
       project: urlParts.searchParams.get('project') || 'default'
     };
   };
-  var handleAndroidLinks = function handleAndroidLinks(dp,
-    scheme, downloadURL) {
+  var handleAndroidLinks = function handleAndroidLinks(dp, scheme, downloadURL) {
     dp.log('尝试唤起 android app');
-
     var dest = scheme;
-
     dp.log('唤起APP的地址：' + dest);
     window.location = dest;
     dp.timer = setTimeout(function() {
       var pageHidden = isPageHidden();
       dp.log('hide:' + hidden + ':' + document[hidden]);
-
       if (pageHidden) {
         dp.log('The page is hidden, stop navigating to download page');
         return false;
       }
-
       dp.log('App可能未安装，跳转到下载地址');
-
       window.location = downloadURL;
     }, dp.timeout);
   };
   var handleIOSLinks = function handleIOSLinks(dp, deepLink, downloadURL) {
     dp.log('尝试唤起 iOS app:' + deepLink);
     window.location.href = deepLink;
-
     dp.timer = setTimeout(function() {
       var pageHidden = isPageHidden();
-
       if (pageHidden) {
         dp.log('The page is hidden, stop navigating to download page');
         return false;
       }
-
       dp.log('App可能未安装，跳转到下载地址');
-
       window.location.href = downloadURL;
     }, dp.timeout);
     dp.log('new timer:' + dp.timer);
@@ -9875,7 +9957,6 @@
         return false;
       }
 
-
       if (!arguments[0]) {
         this.sd = window.sensorsDataAnalytic201505;
       } else if (isObject$1(arguments[0]) && typeof arguments[0].timeout === 'number') {
@@ -9884,9 +9965,7 @@
         this.sd = sd;
       }
 
-
       var options = {};
-
       if (arguments.length > 0) {
         if (arguments.length === 1 && isObject$1(arguments[0])) {
           options = arguments[0];
@@ -9895,44 +9974,34 @@
         }
       }
 
-
       if (!isSupportedOS()) {
         this.logger('不支持当前系统，目前只支持Android、iOS和鸿蒙（HarmonyOS）');
         return false;
       }
-
       if (isObject$1(options) && this.sd._.isNumber(options.timeout)) {
         if (options.timeout >= 2500) {
           this.timeout = options.timeout;
         }
       }
-
       if (!this.sd.para.server_url) {
         this.logger('神策JS SDK配置项server_url未正确配置');
         return false;
       }
-
       var serverInfo = parseAPIURL(this.sd);
-
       this.apiURL = this.apiURL.replace('{origin}', serverInfo.origin).replace('{project}', serverInfo.project);
 
       var deeplinkParam = this.sd._.getQueryParam(window.location.href, 'deeplink');
-
       if (!deeplinkParam) {
         this.logger('当前页面缺少deeplink参数');
         return false;
       }
 
-
       deeplinkParam = window.decodeURIComponent(deeplinkParam);
-
       var shortURLParams = parseShortURL(deeplinkParam);
-
       if (!shortURLParams) {
         this.logger('当前页面的deeplink参数无效');
         return false;
       }
-
       this.key = shortURLParams[2];
       this.apiURL = this.apiURL.replace('{key}', window.encodeURIComponent(shortURLParams[2]));
 
@@ -9946,19 +10015,15 @@
             SADeepLink.logger('API报错：' + data.errorMsg);
             return false;
           }
-
           SADeepLink.data = data;
           SADeepLink.logger('API查询成功，数据：' + JSON.stringify(data, null, '  '));
-
           if (this.data.app_key) {
             if (this.data.android_info && this.data.android_info.url_schemes) {
               this.data.android_info.url_schemes += '://sensorsdata/sd/' + this.data.app_key + '/' + this.key;
             }
-
             if (this.data.ios_info && this.data.ios_info.url_schemes) {
               this.data.ios_info.url_schemes += '://sensorsdata/sd/' + this.data.app_key + '/' + this.key;
             }
-
             if (this.data.harmony_info && this.data.harmony_info.url_schemes) {
               this.data.harmony_info.url_schemes += '://sensorsdata/sd/' + this.data.app_key + '/' + this.key;
             }
@@ -9968,32 +10033,25 @@
           SADeepLink.logger('API查询出错');
         }
       });
-
       this.addListeners();
     },
     openDeepLink: function openDeepLink() {
       this.logger('openDeeplink()');
-
       if (!this.data) {
         this.logger('没有Deep link数据!');
         return false;
       }
-
       if (currentOS === 'iOS') {
         this.logger('当前系统是iOS');
         var appURL = this.sd && this.sd._ && this.sd._.getIOSVersion() >= 9 && this.data.ios_info.ios_wake_url ? this.data.ios_info.ios_wake_url : this.data.ios_info.url_schemes;
-
         this.logger('唤起APP的地址：' + appURL);
-
         handleIOSLinks(this, appURL, this.data.ios_info.download_url);
       } else if (currentOS === 'android') {
         this.logger('当前系统是 android');
-
         handleAndroidLinks(this, this.data.android_info.url_schemes, this.data.android_info.download_url);
       } else if (currentOS === 'harmony') {
         var harURL = this.data.harmony_info.app_linking_url || this.data.harmony_info.url_schemes;
         this.logger('当前系统是 HarmonyOS');
-
         handleAndroidLinks(this, harURL, this.data.harmony_info.download_url);
       }
     },
@@ -10004,27 +10062,22 @@
     },
     addListeners: function addListeners() {
       var visibilityName = getSupportedProperty().visibilityChange;
-
       var _this = this;
-
       if (visibilityName) {
         document.addEventListener(visibilityName, function() {
           clearTimeout(_this.timer);
-
           _this.logger('visibilitychange, clear timeout:' + _this.timer);
         }, false);
       }
-
       window.addEventListener('pagehide', function() {
         _this.logger('page hide, clear timeout:' + _this.timer);
-
         clearTimeout(_this.timer);
       }, false);
     }
   };
   var index$5 = createPlugin$5(SADeepLink, null, 'sdkReady');
 
-  var sdkversion_placeholder$7 = '1.29.1';
+  var sdkversion_placeholder$7 = '1.29.2';
 
   function wrapPluginInitFn$6(plugin, name, lifeCycle) {
     if (name) {
@@ -10174,7 +10227,7 @@
   }
   var index$6 = createPlugin$6(IOSBridge, 'IOSBridge', 'sdkAfterInitPara');
 
-  var sdkversion_placeholder$8 = '1.29.1';
+  var sdkversion_placeholder$8 = '1.29.2';
 
   function wrapPluginInitFn$7(plugin, name, lifeCycle) {
     if (name) {
@@ -10336,7 +10389,7 @@
   }
   var index$7 = createPlugin$7(IOSObsoleteBridge, 'IOSObsoleteBridge', 'sdkAfterInitPara');
 
-  var sdkversion_placeholder$9 = '1.29.1';
+  var sdkversion_placeholder$9 = '1.29.2';
 
   function wrapPluginInitFn$8(plugin, name, lifeCycle) {
     if (name) {
@@ -10581,10 +10634,11 @@
     this.heartbeat_interval_timer = null;
   };
   PageLeave.prototype.saveHeartBeatData = function(type) {
-    var pageleave_properties = this.getPageLeaveProperties();
+    var isFirstHeartbeat = type === 'is_first_heartbeat';
+    var pageleave_properties = this.getPageLeaveProperties(isFirstHeartbeat);
     var device_time = new Date();
     pageleave_properties.$time = device_time;
-    if (type === 'is_first_heartbeat') {
+    if (isFirstHeartbeat) {
       pageleave_properties.event_duration = 3.14;
     }
 
@@ -10616,7 +10670,7 @@
       }
     }
   };
-  PageLeave.prototype.getPageLeaveProperties = function() {
+  PageLeave.prototype.getPageLeaveProperties = function(isFirstHeartbeat) {
     var duration = (+new Date() - this.start_time) / 1000;
     if (isNaN(duration) || duration < 0 || duration > this.max_duration) {
       duration = 0;
@@ -10624,8 +10678,11 @@
     duration = Number(duration.toFixed(3));
 
     var referrer = this._.getReferrer(this.current_page_url);
-    var viewport_position = (document.documentElement && document.documentElement.scrollTop) || window.pageYOffset || (document.body && document.body.scrollTop) || 0;
-    viewport_position = Math.round(viewport_position) || 0;
+    var viewport_position = 0;
+    if (!isFirstHeartbeat) {
+      viewport_position = (document.documentElement && document.documentElement.scrollTop) || window.pageYOffset || (document.body && document.body.scrollTop) || 0;
+      viewport_position = Math.round(viewport_position) || 0;
+    }
     var data = {
       $title: this.title,
       $url: this._.getURL(this.url),
@@ -10644,7 +10701,7 @@
   var pageLeave = new PageLeave();
   var index$8 = createPlugin$8(pageLeave, 'PageLeave', 'sdkReady');
 
-  var sdkversion_placeholder$a = '1.29.1';
+  var sdkversion_placeholder$a = '1.29.2';
 
   function wrapPluginInitFn$9(plugin, name, lifeCycle) {
     if (name) {
@@ -10872,7 +10929,7 @@
     }
   };
 
-  var sdkversion_placeholder$b = '1.29.1';
+  var sdkversion_placeholder$b = '1.29.2';
 
   function wrapPluginInitFn$a(plugin, name, lifeCycle) {
     if (name) {
@@ -10928,7 +10985,7 @@
 
   var index$a = createPlugin$a(instance);
 
-  var sdkversion_placeholder$c = '1.29.1';
+  var sdkversion_placeholder$c = '1.29.2';
 
   function wrapPluginInitFn$b(plugin, name, lifeCycle) {
     if (name) {
@@ -11015,7 +11072,7 @@
   };
   var index$b = createPlugin$b(RegisterPropertyPageHeight, 'RegisterPropertyPageHeight', 'sdkReady');
 
-  var sdkversion_placeholder$d = '1.29.1';
+  var sdkversion_placeholder$d = '1.29.2';
 
   function wrapPluginInitFn$c(plugin, name, lifeCycle) {
     if (name) {
@@ -11275,7 +11332,7 @@
   var index$c = createPlugin$c(siteLinker, 'SiteLinker', 'sdkReady');
 
   var source_channel_standard$1 = 'utm_source utm_medium utm_campaign utm_content utm_term';
-  var sdkversion_placeholder$e = '1.29.1';
+  var sdkversion_placeholder$e = '1.29.2';
 
   function wrapPluginInitFn$d(plugin, name, lifeCycle) {
     if (name) {
@@ -11362,7 +11419,7 @@
   };
   var index$d = createPlugin$d(utm, 'Utm', 'sdkAfterInitPara');
 
-  var sdkversion_placeholder$f = '1.29.1';
+  var sdkversion_placeholder$f = '1.29.2';
 
   function wrapPluginInitFn$e(plugin, name, lifeCycle) {
     if (name) {
@@ -11424,12 +11481,19 @@
     }
   };
 
+  function setDisabled(disabled) {
+    isDisabled = disabled;
+    if (sd$7.saNewUser && typeof sd$7.saNewUser.clearFirstDayCache === 'function') {
+      sd$7.saNewUser.clearFirstDayCache();
+    }
+  }
+
   function disableSDK() {
-    isDisabled = true;
+    setDisabled(true);
   }
 
   function enableSDK() {
-    isDisabled = false;
+    setDisabled(false);
   }
 
   function getDisabled() {
@@ -11438,7 +11502,7 @@
 
   var index$e = createPlugin$e(disableSDKPlugin, 'DisableSDK', 'sdkInitAPI');
 
-  var sdkversion_placeholder$g = '1.29.1';
+  var sdkversion_placeholder$g = '1.29.2';
 
   function wrapPluginInitFn$f(plugin, name, lifeCycle) {
     if (name) {
@@ -11562,7 +11626,7 @@
   };
   var index$f = createPlugin$f(DebugSender);
 
-  var sdkversion_placeholder$h = '1.29.1';
+  var sdkversion_placeholder$h = '1.29.2';
 
   function wrapPluginInitFn$g(plugin, name, lifeCycle) {
     if (name) {
@@ -11667,7 +11731,7 @@
 
   var index$g = createPlugin$g(JsappSender);
 
-  var sdkversion_placeholder$i = '1.29.1';
+  var sdkversion_placeholder$i = '1.29.2';
 
   function wrapPluginInitFn$h(plugin, name, lifeCycle) {
     if (name) {
@@ -11778,7 +11842,7 @@
   };
   var index$h = createPlugin$h(BatchSender);
 
-  var sdkversion_placeholder$j = '1.29.1';
+  var sdkversion_placeholder$j = '1.29.2';
 
   function wrapPluginInitFn$i(plugin, name, lifeCycle) {
     if (name) {
@@ -11899,7 +11963,7 @@
 
   var index$i = createPlugin$i(BeaconSender);
 
-  var sdkversion_placeholder$k = '1.29.1';
+  var sdkversion_placeholder$k = '1.29.2';
 
   function wrapPluginInitFn$j(plugin, name, lifeCycle) {
     if (name) {
@@ -12020,7 +12084,7 @@
 
   var index$j = createPlugin$j(AjaxSender);
 
-  var sdkversion_placeholder$l = '1.29.1';
+  var sdkversion_placeholder$l = '1.29.2';
 
   function wrapPluginInitFn$k(plugin, name, lifeCycle) {
     if (name) {
